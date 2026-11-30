@@ -62,8 +62,9 @@ Chunk = Token | Citation | RagError
 
 
 class RagClient:
-    def __init__(self, url: str) -> None:
+    def __init__(self, url: str, bearer_token: str | None = None) -> None:
         self._url = url
+        self._bearer_token = bearer_token
         self._ws: websockets.WebSocketClientProtocol | None = None
         self._send_lock = asyncio.Lock()
         self._pending: dict[str, asyncio.Queue[dict[str, Any]]] = {}
@@ -151,11 +152,17 @@ class RagClient:
         while not self._closing:
             try:
                 log.info("connecting to RAG WS %s", self._url)
+                extra_headers = (
+                    [("Authorization", f"Bearer {self._bearer_token}")]
+                    if self._bearer_token
+                    else None
+                )
                 async with websockets.connect(
                     self._url,
                     ping_interval=_HEARTBEAT_INTERVAL,
                     ping_timeout=_HEARTBEAT_INTERVAL,
                     max_size=None,
+                    extra_headers=extra_headers,
                 ) as ws:
                     self._ws = ws
                     self._ready.set()
@@ -204,5 +211,6 @@ _client: RagClient | None = None
 def get_rag_client() -> RagClient:
     global _client
     if _client is None:
-        _client = RagClient(get_settings().dgx_rag_ws_url)
+        settings = get_settings()
+        _client = RagClient(settings.dgx_rag_ws_url, settings.dgx_rag_bearer_token)
     return _client

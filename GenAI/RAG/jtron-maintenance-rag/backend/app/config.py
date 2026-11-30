@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     database_url: str = Field(alias="DATABASE_URL")
     secret_key: str = Field(alias="SECRET_KEY")
     dgx_rag_ws_url: str = Field(alias="DGX_RAG_WS_URL")
+    dgx_rag_bearer_token: str | None = Field(default=None, alias="DGX_RAG_BEARER_TOKEN")
 
     cookie_secure: bool = Field(default=False, alias="COOKIE_SECURE")
     cookie_samesite: Literal["lax", "strict", "none"] = Field(default="lax", alias="COOKIE_SAMESITE")
