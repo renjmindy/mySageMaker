@@ -42,8 +42,8 @@ services:
       SITE_HOSTNAME: "${SITE_HOSTNAME:-rag.jtron.local}"
       SITE_SAN_IPS: "${SITE_SAN_IPS:-192.168.3.56 127.0.0.1}"
     ports:
-      - "80:80"
-      - "443:443"
+      - "8080:80"
+      - "8443:443"
     volumes:
       - tlscerts:/etc/nginx/certs
 

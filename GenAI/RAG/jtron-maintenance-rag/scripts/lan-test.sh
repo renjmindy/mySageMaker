@@ -15,12 +15,16 @@ set -u
 
 HOST="rag.jtron.local"
 IP="192.168.3.56"
+HTTP_PORT=8080
+HTTPS_PORT=8443
 WITH_AUTH=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --host) HOST="$2"; shift 2;;
-        --ip)   IP="$2";   shift 2;;
+        --host)       HOST="$2"; shift 2;;
+        --ip)         IP="$2";   shift 2;;
+        --http-port)  HTTP_PORT="$2";  shift 2;;
+        --https-port) HTTPS_PORT="$2"; shift 2;;
         --auth) WITH_AUTH=1; shift;;
         -h|--help)
             sed -n '2,15p' "$0"; exit 0;;
@@ -54,16 +58,16 @@ else
     INFO "ping not installed, skipping"
 fi
 
-if curl -sS -o /dev/null --max-time 4 "http://$IP" ; then
-    PASS "TCP reach $IP:80"
+if curl -sS -o /dev/null --max-time 4 "http://$IP:$HTTP_PORT" ; then
+    PASS "TCP reach $IP:$HTTP_PORT"
 else
-    FAIL "cannot reach $IP:80 (check your network/subnet and the server's firewall)"
+    FAIL "cannot reach $IP:$HTTP_PORT (check your network/subnet and the server's firewall)"
 fi
 
-if curl -ksS -o /dev/null --max-time 4 "https://$IP" ; then
-    PASS "TCP reach $IP:443"
+if curl -ksS -o /dev/null --max-time 4 "https://$IP:$HTTPS_PORT" ; then
+    PASS "TCP reach $IP:$HTTPS_PORT"
 else
-    FAIL "cannot reach $IP:443 (is 443 open in ufw?  'sudo ufw allow 443/tcp' on the server)"
+    FAIL "cannot reach $IP:$HTTPS_PORT (is $HTTPS_PORT open in ufw?  'sudo ufw allow $HTTPS_PORT/tcp' on the server)"
 fi
 
 # ----- 2. hostname resolution -----
@@ -83,21 +87,21 @@ else
 fi
 
 # ----- 3. HTTP → HTTPS redirect -----
-HEAD "3. http://$HOST → https redirect"
-status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 4 --resolve "$HOST:80:$IP" "http://$HOST/")"
-location="$(curl -sI --max-time 4 --resolve "$HOST:80:$IP" "http://$HOST/" | awk 'tolower($1)=="location:"{print $2}' | tr -d '\r\n')"
+HEAD "3. http://$HOST:$HTTP_PORT → https redirect"
+status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 4 --resolve "$HOST:$HTTP_PORT:$IP" "http://$HOST:$HTTP_PORT/")"
+location="$(curl -sI --max-time 4 --resolve "$HOST:$HTTP_PORT:$IP" "http://$HOST:$HTTP_PORT/" | awk 'tolower($1)=="location:"{print $2}' | tr -d '\r\n')"
 if [ "$status" = "301" ] || [ "$status" = "302" ] || [ "$status" = "308" ]; then
     case "$location" in
-        https://*) PASS "80 redirects to $location" ;;
-        *)         WARN "80 redirects, but Location is $location" ;;
+        https://*) PASS "$HTTP_PORT redirects to $location" ;;
+        *)         WARN "$HTTP_PORT redirects, but Location is $location" ;;
     esac
 else
-    FAIL "expected a redirect from port 80, got HTTP $status"
+    FAIL "expected a redirect from port $HTTP_PORT, got HTTP $status"
 fi
 
 # ----- 4. HTTPS /healthz through the site -----
-HEAD "4. https://$HOST/healthz"
-body="$(curl -ksS --max-time 6 --resolve "$HOST:443:$IP" "https://$HOST/healthz")"
+HEAD "4. https://$HOST:$HTTPS_PORT/healthz"
+body="$(curl -ksS --max-time 6 --resolve "$HOST:$HTTPS_PORT:$IP" "https://$HOST:$HTTPS_PORT/healthz")"
 if [ "$body" = '{"status":"ok"}' ]; then
     PASS "healthz returned OK"
 else
@@ -105,8 +109,8 @@ else
 fi
 
 # ----- 5. TLS certificate inspection -----
-HEAD "5. TLS certificate on https://$HOST"
-cert="$(echo | openssl s_client -connect "$IP:443" -servername "$HOST" -showcerts 2>/dev/null \
+HEAD "5. TLS certificate on https://$HOST:$HTTPS_PORT"
+cert="$(echo | openssl s_client -connect "$IP:$HTTPS_PORT" -servername "$HOST" -showcerts 2>/dev/null \
        | openssl x509 -noout -subject -issuer -dates -ext subjectAltName 2>/dev/null)"
 if [ -z "$cert" ]; then
     FAIL "could not retrieve a TLS certificate"
@@ -123,8 +127,8 @@ if [ "$WITH_AUTH" -eq 1 ]; then
     jar="$(mktemp)"
     email="lantest-$(date +%s)@jtron-tech.com"
     password="lantest-$(openssl rand -hex 8)"
-    reg="$(curl -ksS --max-time 6 --resolve "$HOST:443:$IP" \
-            -c "$jar" -X POST "https://$HOST/auth/register" \
+    reg="$(curl -ksS --max-time 6 --resolve "$HOST:$HTTPS_PORT:$IP" \
+            -c "$jar" -X POST "https://$HOST:$HTTPS_PORT/auth/register" \
             -H 'content-type: application/json' \
             -d "{\"email\":\"$email\",\"password\":\"$password\",\"display_name\":\"LAN Test\"}")"
     case "$reg" in
@@ -135,14 +139,14 @@ if [ "$WITH_AUTH" -eq 1 ]; then
             FAIL "register failed: $reg"
             ;;
     esac
-    me="$(curl -ksS --max-time 6 --resolve "$HOST:443:$IP" \
-          -b "$jar" "https://$HOST/auth/me")"
+    me="$(curl -ksS --max-time 6 --resolve "$HOST:$HTTPS_PORT:$IP" \
+          -b "$jar" "https://$HOST:$HTTPS_PORT/auth/me")"
     case "$me" in
         *"\"email\":\"$email\""*) PASS "/auth/me recognised the cookie" ;;
         *) FAIL "/auth/me failed: $me" ;;
     esac
-    curl -ksS --max-time 6 --resolve "$HOST:443:$IP" -b "$jar" \
-         -X POST "https://$HOST/auth/logout" -o /dev/null -w '' || true
+    curl -ksS --max-time 6 --resolve "$HOST:$HTTPS_PORT:$IP" -b "$jar" \
+         -X POST "https://$HOST:$HTTPS_PORT/auth/logout" -o /dev/null -w '' || true
     INFO "left a throwaway account $email on the server; clean it up with:"
     INFO "  docker compose exec backend python -m scripts.users delete $email -y"
     rm -f "$jar"
