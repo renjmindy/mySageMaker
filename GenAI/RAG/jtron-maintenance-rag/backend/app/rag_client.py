@@ -162,7 +162,7 @@ class RagClient:
                     ping_interval=_HEARTBEAT_INTERVAL,
                     ping_timeout=_HEARTBEAT_INTERVAL,
                     max_size=None,
-                    extra_headers=extra_headers,
+                    additional_headers=extra_headers,
                 ) as ws:
                     self._ws = ws
                     self._ready.set()

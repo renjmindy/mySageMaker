@@ -1,0 +1,34 @@
+# The backend Dockerfile builds from the project root as its context so it
+# can see both backend/ and frontend/. Keep the context small by excluding
+# everything that does not need to be shipped to the daemon.
+
+**/.git
+**/.gitignore
+**/.gitattributes
+
+# scratch / helper trees
+backend_owen/
+frontend_owen/
+scripts/
+
+# backend
+backend/.env
+backend/.venv/
+backend/**/__pycache__/
+backend/**/*.pyc
+backend/.pytest_cache/
+backend/.mypy_cache/
+backend/.ruff_cache/
+backend/tests/
+
+# frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/.DS_Store
+frontend/*.local
+
+# misc / editor
+**/.DS_Store
+**/.idea/
+**/.vscode/
