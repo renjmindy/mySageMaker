@@ -26,12 +26,12 @@ services:
       postgres:
         condition: service_healthy
     # Still reachable to the frontend nginx via the compose network at
-    # http://backend:8080. Also published on host port 8081 so other
+    # http://backend:8080. Also published on host port 8686 so other
     # machines on the 192.168.3.0/24 LAN can hit the API directly at
-    # http://192.168.3.56:8081 (no TLS — browser users should keep going
+    # http://192.168.3.56:8686 (no TLS — browser users should keep going
     # through nginx at https://rag.jtron.local:8443).
     ports:
-      - "8081:8080"
+      - "8686:8080"
     command: >
       bash -c "alembic upgrade head &&
                uvicorn app.main:app --host 0.0.0.0 --port 8080 --proxy-headers --forwarded-allow-ips='*'"
