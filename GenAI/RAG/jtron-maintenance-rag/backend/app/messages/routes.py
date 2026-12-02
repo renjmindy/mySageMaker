@@ -12,6 +12,7 @@ from app.models import ChatSession, Citation, Message, User
 from app.rag_client import Citation as CitationChunk
 from app.rag_client import RagError, Token, get_rag_client
 from app.schemas import SendMessageIn
+from app.tokens import estimate_tokens
 
 router = APIRouter(prefix="/sessions", tags=["messages"])
 
@@ -32,7 +33,12 @@ async def send_message(
     if chat is None or chat.user_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "session not found")
 
-    user_msg = Message(session_id=session_id, role="user", content=payload.content)
+    user_msg = Message(
+        session_id=session_id,
+        role="user",
+        content=payload.content,
+        token_count=estimate_tokens(payload.content),
+    )
     db.add(user_msg)
     db.commit()
     db.refresh(user_msg)
@@ -74,12 +80,16 @@ async def send_message(
         full_text = "".join(collected_text)
         persist_db: Session = SessionLocal()
         try:
+            assistant_content = (
+                full_text
+                if full_text
+                else f"[error] {error_message or 'no response'}"
+            )
             assistant_msg = Message(
                 session_id=session_id,
                 role="assistant",
-                content=full_text
-                if full_text
-                else f"[error] {error_message or 'no response'}",
+                content=assistant_content,
+                token_count=estimate_tokens(assistant_content),
             )
             persist_db.add(assistant_msg)
             persist_db.flush()

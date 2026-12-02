@@ -1,0 +1,41 @@
+# Jtron Maintenance RAG — daily Postgres backup (cron.d template)
+#
+# ============================================================================
+# INACTIVE until an off-host backup target (NAS, remote mount, …) is ready.
+# ============================================================================
+#
+# How to activate once the NAS is mounted:
+#
+#   1. Make sure the NAS mount survives reboot (fstab/systemd automount)
+#      and that the `jtron` user can write to it.
+#
+#   2. Edit BACKUP_DIR below to point at a directory ON THE NAS, not on
+#      the local disk. The script refuses an empty BACKUP_DIR on purpose.
+#
+#   3. Test the script by hand first (should land a .sql.gz on the NAS):
+#        sudo -u jtron BACKUP_DIR=/mnt/nas/jtron-rag-backups \
+#            /home/jtron/mySageMaker/GenAI/RAG/jtron-maintenance-rag/scripts/pg_backup.sh
+#
+#   4. Install the cron entry:
+#        sudo cp scripts/jtron-rag-backup.cron.example /etc/cron.d/jtron-rag-backup
+#        sudo chown root:root /etc/cron.d/jtron-rag-backup
+#        sudo chmod 644       /etc/cron.d/jtron-rag-backup
+#        # then edit /etc/cron.d/jtron-rag-backup and uncomment the schedule line.
+#
+#   5. Watch it run:
+#        tail -F /var/log/jtron-rag-backup.log
+#        # (create the file first: sudo touch /var/log/jtron-rag-backup.log
+#        #                          sudo chown jtron:jtron /var/log/jtron-rag-backup.log)
+#
+# ----------------------------------------------------------------------------
+
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+BACKUP_DIR=/mnt/nas/jtron-rag-backups
+COMPOSE_DIR=/home/jtron/mySageMaker/GenAI/RAG/jtron-maintenance-rag/backend
+RETENTION_DAYS=30
+
+# min  hour  dom  mon  dow  user    command
+# 02:30 every day — uncomment to activate.
+# 30    2     *    *    *    jtron   /home/jtron/mySageMaker/GenAI/RAG/jtron-maintenance-rag/scripts/pg_backup.sh >> /var/log/jtron-rag-backup.log 2>&1
